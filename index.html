@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>“六随机、五区间”在线抽取</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/decimal.js@10.4.3/decimal.min.js"></script>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto;margin:0;padding:20px;background:#f6f8fa}
+    .card{background:#fff;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:20px;max-width:800px;margin:auto}
+    h2{margin-top:0}
+    label{display:inline-block;width:160px;font-size:14px;margin:6px 0}
+    input[type=number]{width:90px;padding:4px 6px;border:1px solid #ccc;border-radius:4px}
+    button{margin-right:8px;padding:6px 14px;font-size:14px;border:none;border-radius:4px;cursor:pointer}
+    .primary{background:#1677ff;color:#fff}
+    .primary:disabled{background:#91caff}
+    table{border-collapse:collapse;width:100%;margin-top:12px;font-size:14px}
+    th,td{border:1px solid #e5e7eb;padding:6px 8px;text-align:center}
+    th{background:#fafafa}
+    .error{color:#f5222d;margin-top:10px}
+    .ok{color:#52c41a}
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="card">
+    <h2>“六随机、五区间”在线抽取</h2>
+
+    <h4>1. 参数范围</h4>
+    <div style="display:flex;flex-wrap:wrap">
+      <div v-for="(v,k) in ranges" :key="k">
+        <label>{{ labels[k] }}：</label>
+        <input type="number" step="0.01" v-model.number="ranges[k][0]">
+        <span>~</span>
+        <input type="number" step="0.01" v-model.number="ranges[k][1]">
+      </div>
+    </div>
+
+    <h4>2. 超时时间</h4>
+    <label>最大等待（秒）：<input type="number" v-model.number="timeoutSec" style="width:60px"></label>
+
+    <div style="margin-top:14px">
+      <button class="primary" @click="draw" :disabled="running">{{ running ? '抽取中...' : '开始抽取' }}</button>
+      <button @click="exportCsv">导出CSV</button>
+    </div>
+
+    <p v-if="msg" :class="msgClass">{{ msg }}</p>
+
+    <h4 v-if="result">3. 结果</h4>
+    <table v-if="result">
+      <thead><tr><th>参数</th><th>值</th></tr></thead>
+      <tbody>
+        <tr v-for="(v,k) in result" :key="k"><td>{{ labels[k] || k }}</td><td>{{ v }}</td></tr>
+      </tbody>
+    </table>
+
+  </div>
+</div>
+
+<script>
+const { createApp, ref } = Vue;
+
+createApp({
+  setup() {
+    const D = Decimal;
+
+    /* ================= 默认区间 ================= */
+    const ranges = ref({
+      c1: [0, 100],
+      r:  [0, 100],
+      u:  [0.01, 100],
+      a:  [15, 30],
+      b:  [15, 30],
+      c:  [15, 30],
+      d:  [15, 30],
+      e:  [15, 30],
+      f:  [15, 30],
+      g:  [15, 30]
+    });
+    const timeoutSec = ref(5);
+
+    /* ================= 标签 ================= */
+    const labels = {
+      c1:'c1', r:'r', u:'u通用',
+      a:'a(%)', b:'b(%)', c:'c(%)', d:'d(%)',
+      e:'e(%)', f:'f(%)', g:'g(%)',
+      u1:'u1', u2:'u2', u3:'u3', u4:'u4',
+      u5:'u5', u6:'u6', u7:'u7'
+    };
+
+    /* ================= 响应式状态 ================= */
+    const running = ref(false);
+    const msg = ref('');
+    const msgClass = ref('');
+    const result = ref(null);
+
+    /* ================= 工具函数 ================= */
+    const randomInt = (min, max, scale) => {
+      const pow = D(10).pow(scale);
+      const L = D(min).mul(pow).toNumber();
+      const R = D(max).mul(pow).toNumber();
+      const diff = R - L + 1;
+      // 浏览器加密随机
+      const buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      const rand = buf[0] / 0x100000000; // [0,1)
+      return D(Math.floor(L + rand * diff)).div(pow);
+    };
+
+    const between = (v, min, max) => v.gte(min) && v.lte(max);
+
+    /* ================= 主抽取 ================= */
+    const draw = async () => {
+      running.value = true;
+      msg.value = '';
+      result.value = null;
+      const T0 = Date.now();
+      const timeout = timeoutSec.value * 1000;
+
+      const [uMin, uMax] = ranges.value.u;
+      const [aMin, aMax] = ranges.value.a;
+      const [bMin, bMax] = ranges.value.b;
+      const [cMin, cMax] = ranges.value.c;
+      const [dMin, dMax] = ranges.value.d;
+      const [eMin, eMax] = ranges.value.e;
+      const [fMin, fMax] = ranges.value.f;
+      const [gMin, gMax] = ranges.value.g;
+
+      try {
+        /* ---------- 抽取 c1, r ---------- */
+        const c1 = randomInt(...ranges.value.c1, 2);
+        const r  = randomInt(...ranges.value.r, 1);
+
+        /* ---------- 抽取 u1~u4 ---------- */
+        let u1, u2, u3, u4, a, b, c, d, ok;
+        let cnt = 0;
+        while (true) {
+          cnt++;
+          u1 = randomInt(uMin, uMax, 2);
+          u2 = randomInt(uMin, uMax, 2);
+          u3 = randomInt(uMin, uMax, 2);
+          u4 = randomInt(uMin, uMax, 2);
+          const s = u1.add(u2).add(u3).add(u4);
+          a = u1.mul(100).div(s).round();
+          b = u2.mul(100).div(s).round();
+          c = u3.mul(100).div(s).round();
+          d = D(100).sub(a).sub(b).sub(c);
+
+          ok = between(a, aMin, aMax) && between(b, bMin, bMax) && between(c, cMin, cMax) && between(d, dMin, dMax) && a.add(b).add(c).add(d).eq(100);
+          if (ok) break;
+          if (Date.now() - T0 > timeout) throw new Error('u1~u4 抽取超时');
+        }
+
+        /* ---------- 抽取 u5~u7 ---------- */
+        let u5, u6, u7, e, f, g;
+        cnt = 0;
+        while (true) {
+          cnt++;
+          u5 = randomInt(uMin, uMax, 2);
+          u6 = randomInt(uMin, uMax, 2);
+          u7 = randomInt(uMin, uMax, 2);
+          const s2 = u5.add(u6).add(u7);
+          e = u5.mul(100).div(s2).round();
+          f = u6.mul(100).div(s2).round();
+          g = D(100).sub(e).sub(f);
+
+          ok = between(e, eMin, eMax) && between(f, fMin, fMax) && between(g, gMin, gMax) && e.add(f).add(g).eq(100);
+          if (ok) break;
+          if (Date.now() - T0 > timeout) throw new Error('u5~u7 抽取超时');
+        }
+
+        /* ---------- 结果 ---------- */
+        result.value = {
+          c1:c1.toFixed(2), r:r.toFixed(1),
+          u1:u1.toFixed(2), u2:u2.toFixed(2), u3:u3.toFixed(2), u4:u4.toFixed(2),
+          a:a.toString(), b:b.toString(), c:c.toString(), d:d.toString(),
+          u5:u5.toFixed(2), u6:u6.toFixed(2), u7:u7.toFixed(2),
+          e:e.toString(), f:f.toString(), g:g.toString()
+        };
+        msg.value = '抽取成功！';
+        msgClass.value = 'ok';
+      } catch (err) {
+        msg.value = err.message;
+        msgClass.value = 'error';
+      } finally {
+        running.value = false;
+      }
+    };
+
+    /* ================= CSV 导出 ================= */
+    const exportCsv = () => {
+      if (!result.value) return;
+      const rows = Object.entries(result.value).map(([k,v])=>[labels[k]||k,v]);
+      const csv = '\ufeff' + rows.map(r=>r.join(',')).join('\n');
+      const blob = new Blob([csv], {type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '抽取结果.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    return { ranges, timeoutSec, labels, running, msg, msgClass, result, draw, exportCsv };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
