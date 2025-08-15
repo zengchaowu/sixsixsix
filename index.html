@@ -2,52 +2,69 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <title>六随机·五区间 在线抽取（不卡死版）</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>六随机·五区间（最终版）</title>
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/decimal.js@10.4.3/decimal.min.js"></script>
   <style>
-    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto;margin:0;padding:20px;background:#f6f8fa}
-    .card{background:#fff;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:20px;max-width:800px;margin:auto}
-    h2{margin-top:0}
-    label{display:inline-block;width:160px;font-size:14px;margin:4px 0}
-    input[type=number]{width:90px;padding:4px 6px;border:1px solid #ccc;border-radius:4px}
-    button{margin:4px 6px 4px 0;padding:6px 14px;font-size:14px;border:none;border-radius:4px;cursor:pointer}
-    .primary{background:#1677ff;color:#fff}
-    .primary:disabled{background:#91caff}
-    table{border-collapse:collapse;width:100%;margin-top:12px;font-size:14px}
-    th,td{border:1px solid #e5e7eb;padding:6px 8px;text-align:center}
-    th{background:#fafafa}
-    .error{color:#f5222d;margin-top:10px}
-    .ok{color:#52c41a}
+    /* 通用样式 */
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto;margin:0;background:#f5f7fa;color:#262626}
+    .center-box{max-width:420px;margin:120px auto;padding:40px 32px;background:#fff;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,.1);text-align:center}
+    .center-box input{width:100%;padding:10px;margin:12px 0;border:1px solid #ccc;border-radius:6px;font-size:15px;box-sizing:border-box}
+    .center-box button{width:100%;padding:10px 0;font-size:16px;background:#1677ff;color:#fff;border:none;border-radius:6px;cursor:pointer;margin-top:8px}
+    .center-box .error{color:#ff4d4f;margin-top:8px;font-size:14px}
+    /* 主界面 */
+    .main{max-width:720px;margin:24px auto;padding:32px 40px;background:#fff;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,.1)}
+    h2{text-align:center;margin-bottom:24px}
+    .row{display:flex;align-items:center;margin:6px 0;gap:8px;flex-wrap:wrap}
+    .row label{width:160px;font-size:14px;color:#666}
+    .row input{width:110px;padding:6px 8px;border:1px solid #ccc;border-radius:4px}
+    .btn-group{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+    button{flex:1 1 0;padding:8px 0;font-size:15px;border:none;border-radius:6px;cursor:pointer;background:#1677ff;color:#fff}
+    button:disabled{background:#91caff}
+    .msg{margin-top:12px;font-size:14px;text-align:center}
+    .msg.success{color:#52c41a}
+    .msg.error{color:#ff4d4f}
+    table{width:100%;border-collapse:collapse;margin-top:16px;font-size:14px}
+    th,td{padding:8px 12px;border-bottom:1px solid #e5e7eb;text-align:right}
+    th:first-child,td:first-child{text-align:left}
+    tbody tr:nth-child(even){background:#fafafa}
   </style>
 </head>
 <body>
 <div id="app">
-  <div class="card">
-    <h2>六随机·五区间 在线抽取（不卡死版）</h2>
+  <!-- 密码页 -->
+  <div v-if="!unlocked" class="center-box">
+    <h2>请输入访问密码</h2>
+    <input type="password" v-model="inputPwd" @keyup.enter="unlock" placeholder="密码" />
+    <button @click="unlock">进入系统</button>
+    <p v-if="loginMsg" class="error">{{ loginMsg }}</p>
+  </div>
 
-    <h4>1. 参数范围</h4>
-    <div style="display:flex;flex-wrap:wrap">
-      <div v-for="(v,k) in ranges" :key="k">
-        <label>{{ labels[k] }}：</label>
-        <input type="number" step="0.01" v-model.number="ranges[k][0]">
-        <span>~</span>
-        <input type="number" step="0.01" v-model.number="ranges[k][1]">
-      </div>
+  <!-- 主界面 -->
+  <div v-else class="main">
+    <h2>六随机·五区间 在线抽取</h2>
+
+    <div class="row" v-for="(v,k) in ranges" :key="k">
+      <label>{{ labels[k] }}</label>
+      <input type="number" step="0.01" v-model.number="ranges[k][0]" />
+      <span>~</span>
+      <input type="number" step="0.01" v-model.number="ranges[k][1]" />
     </div>
 
-    <h4>2. 超时时间</h4>
-    <label>最大等待（秒）：<input type="number" v-model.number="timeoutSec" style="width:60px"></label>
+    <div class="row">
+      <label>超时时间（秒）</label>
+      <input type="number" v-model.number="timeoutSec" style="width:100px" />
+    </div>
 
-    <div style="margin-top:14px">
-      <button class="primary" @click="draw" :disabled="running">{{ running ? '抽取中...' : '开始抽取' }}</button>
+    <div class="btn-group">
+      <button :disabled="running" @click="draw">{{ running ? '抽取中…' : '开始抽取' }}</button>
       <button @click="maxRange">一键最大区间</button>
       <button @click="exportCsv" :disabled="!result">导出CSV</button>
     </div>
 
-    <p v-if="msg" :class="msgClass">{{ msg }}</p>
+    <p v-if="msg" class="msg" :class="msgClass">{{ msg }}</p>
 
-    <h4 v-if="result">3. 结果</h4>
     <table v-if="result">
       <thead><tr><th>参数</th><th>值</th></tr></thead>
       <tbody>
@@ -60,18 +77,26 @@
 <script>
 const { createApp, ref } = Vue;
 const D = Decimal;
+const CORRECT_PWD = 'HN2025';
 
 createApp({
   setup() {
-    /* ---------------- 默认区间 ---------------- */
+    /* ---------- 登录 ---------- */
+    const unlocked = ref(false);
+    const inputPwd = ref('');
+    const loginMsg = ref('');
+    const unlock = () => {
+      if (inputPwd.value === CORRECT_PWD) unlocked.value = true;
+      else loginMsg.value = '密码错误，请重试！';
+    };
+
+    /* ---------- 业务 ---------- */
     const ranges = ref({
       c1:[0,100], r:[0,100], u:[0.01,100],
       a:[15,30], b:[15,30], c:[15,30], d:[15,30],
-      e:[10,40], f:[10,40], g:[10,40]   // 已放宽
+      e:[10,40], f:[10,40], g:[10,40]
     });
-    const timeoutSec = ref(8);            // 默认 8 秒
-
-    /* ---------------- 标签 ---------------- */
+    const timeoutSec = ref(8);
     const labels = {
       c1:'c1', r:'r', u:'u通用',
       a:'a(%)', b:'b(%)', c:'c(%)', d:'d(%)',
@@ -79,14 +104,11 @@ createApp({
       u1:'u1', u2:'u2', u3:'u3', u4:'u4',
       u5:'u5', u6:'u6', u7:'u7'
     };
-
-    /* ---------------- 响应式 ---------------- */
     const running = ref(false);
     const msg = ref('');
     const msgClass = ref('');
     const result = ref(null);
 
-    /* ---------------- 工具 ---------------- */
     const randomInt = (min,max,scale)=>{
       const pow = D(10).pow(scale);
       const L = D(min).mul(pow).toNumber();
@@ -99,21 +121,11 @@ createApp({
     };
     const between = (v,min,max)=> v.gte(min) && v.lte(max);
 
-    /* ---------------- 让出线程 ---------------- */
-    let loopCount = 0;
-    const nextTick = ()=>{
-      if ((++loopCount & 2047)===0){
-        msg.value = `已尝试 ${loopCount} 次…`;
-        return new Promise(r=>setTimeout(r,0));
-      }
-      return Promise.resolve();
-    };
-
-    /* ---------------- 主抽取 ---------------- */
+    /* ---------- 抽取 ---------- */
     const draw = async ()=>{
       running.value=true; msg.value=''; result.value=null;
-      const T0=Date.now();
-      const timeout=timeoutSec.value*1000;
+      const T0 = Date.now();
+      const timeout = timeoutSec.value*1000;
       const [uMin,uMax]=ranges.value.u;
       const [aMin,aMax]=ranges.value.a;
       const [bMin,bMax]=ranges.value.b;
@@ -123,17 +135,22 @@ createApp({
       const [fMin,fMax]=ranges.value.f;
       const [gMin,gMax]=ranges.value.g;
 
-      try{
-        /* ---- c1,r ---- */
-        const c1=randomInt(...ranges.value.c1,2);
-        const r =randomInt(...ranges.value.r,1);
+      let total = 0;   // ← 真实计数器
+      const tick = () => {
+        total++;
+        if ((total & 2047) === 0){   // 每 2048 次提示一次，减少 UI 刷新
+          msg.value = `已尝试 ${total} 次…`;
+          return new Promise(r=>setTimeout(r,0));
+        }
+        return Promise.resolve();
+      };
 
-        /* ---- u1~u4 ---- */
+      try{
+        /* u1~u4 */
         let u1,u2,u3,u4,a,b,c,d,ok;
-        loopCount=0;
         while(true){
           if(Date.now()-T0>timeout) throw new Error('u1~u4 抽取超时');
-          await nextTick();
+          await tick();
           u1=randomInt(uMin,uMax,2); u2=randomInt(uMin,uMax,2);
           u3=randomInt(uMin,uMax,2); u4=randomInt(uMin,uMax,2);
           const s=u1.add(u2).add(u3).add(u4);
@@ -145,12 +162,11 @@ createApp({
           if(ok) break;
         }
 
-        /* ---- u5~u7 ---- */
+        /* u5~u7 */
         let u5,u6,u7,e,f,g;
-        loopCount=0;
         while(true){
           if(Date.now()-T0>timeout) throw new Error('u5~u7 抽取超时');
-          await nextTick();
+          await tick();
           u5=randomInt(uMin,uMax,2); u6=randomInt(uMin,uMax,2); u7=randomInt(uMin,uMax,2);
           const s2=u5.add(u6).add(u7);
           e=u5.mul(100).div(s2).round();
@@ -160,15 +176,15 @@ createApp({
           if(ok) break;
         }
 
-        /* ---- 结果 ---- */
         result.value={
-          c1:c1.toFixed(2), r:r.toFixed(1),
+          c1:randomInt(...ranges.value.c1,2).toFixed(2),
+          r:randomInt(...ranges.value.r,1).toFixed(1),
           u1:u1.toFixed(2), u2:u2.toFixed(2), u3:u3.toFixed(2), u4:u4.toFixed(2),
           a:a.toString(), b:b.toString(), c:c.toString(), d:d.toString(),
           u5:u5.toFixed(2), u6:u6.toFixed(2), u7:u7.toFixed(2),
           e:e.toString(), f:f.toString(), g:g.toString()
         };
-        msg.value=`抽取成功！（共尝试 ${loopCount} 次）`; msgClass.value='ok';
+        msg.value=`抽取成功！（共尝试 ${total} 次）`; msgClass.value='success';
       }catch(err){
         msg.value=err.message; msgClass.value='error';
       }finally{
@@ -176,7 +192,6 @@ createApp({
       }
     };
 
-    /* ---------------- 一键最大区间 ---------------- */
     const maxRange=()=>{
       ranges.value={
         c1:[0,100], r:[0,100], u:[0.01,100],
@@ -184,10 +199,9 @@ createApp({
         e:[0,100], f:[0,100], g:[0,100]
       };
       timeoutSec.value=10;
-      msg.value='已放宽区间，再次抽取即可'; msgClass.value='ok';
+      msg.value='已放宽区间，再次抽取即可'; msgClass.value='success';
     };
 
-    /* ---------------- CSV 导出 ---------------- */
     const exportCsv=()=>{
       if(!result.value) return;
       const rows=Object.entries(result.value).map(([k,v])=>[labels[k]||k,v]);
@@ -199,7 +213,7 @@ createApp({
       URL.revokeObjectURL(url);
     };
 
-    return {ranges,timeoutSec,labels,running,msg,msgClass,result,draw,maxRange,exportCsv};
+    return {unlocked,inputPwd,loginMsg,unlock,ranges,timeoutSec,labels,running,msg,msgClass,result,draw,maxRange,exportCsv};
   }
 }).mount('#app');
 </script>
